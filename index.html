@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Invoice Uploader – Excel + SAP</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-1: #121212;
+      --bg-2: #1e1e2f;
+      --card: rgba(0,0,0,.6);
+      --text: #e6e6e6;
+      --muted: #bdbdbd;
+      --success: #4caf50;
+      --danger: #ff4757;
+      --border: rgba(255,255,255,.12);
+    }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, system-ui, sans-serif;
+      background: linear-gradient(135deg, var(--bg-2) 0%, var(--bg-1) 100%);
+      color: var(--text);
+    }
+    .container {
+      width: 100%;
+      max-width: 800px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0,0,0,.5);
+      padding: 32px;
+    }
+    .header { text-align: center; margin-bottom: 32px; }
+    .header h1 { font-size: 2.2rem; font-weight: 700; color: #fff; margin-bottom: 8px; }
+    .header p { color: var(--muted); font-size: 15px; }
+
+    .drop-zone {
+      border: 2.5px dashed rgba(255,255,255,.25);
+      border-radius: 14px;
+      padding: 40px 28px;
+      background: rgba(255,255,255,.05);
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      cursor: pointer;
+      transition: all .2s ease;
+      margin-bottom: 20px;
+    }
+    .drop-zone:hover { 
+      border-color: var(--success); 
+      background: rgba(76,175,80,.08); 
+    }
+    .drop-zone.dragging {
+      border-color: var(--success);
+      background: rgba(76,175,80,.12);
+    }
+    .dz-icon { font-size: 42px; }
+    .dz-copy { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+    .dz-title { font-weight: 600; font-size: 16px; }
+    .dz-sub { color: var(--muted); font-size: 14px; }
+
+    .buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .btn {
+      border: none; border-radius: 12px; padding: 16px;
+      font-weight: 600; font-size: 15px; color: #fff; cursor: pointer;
+      background: linear-gradient(135deg, #4caf50, #2e7d32);
+      transition: .2s ease; text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn[disabled] { 
+      opacity: .5; 
+      cursor: not-allowed; 
+    }
+    .btn:not([disabled]):hover { 
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    .btn-secondary {
+      background: linear-gradient(135deg, #424242, #2e2e2e);
+    }
+    .btn.loading {
+      pointer-events: none;
+    }
+    .btn.loading::after {
+      content: "";
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.2), transparent);
+      animation: loading 1.5s infinite;
+    }
+    @keyframes loading {
+      to { left: 100%; }
+    }
+
+    .section { margin-top: 24px; }
+    .msg { 
+      padding: 16px 18px; 
+      border-radius: 12px; 
+      border: 1px solid var(--border);
+      line-height: 1.6;
+    }
+    .msg.success { 
+      border-color: rgba(76,175,80,.5); 
+      background: rgba(76,175,80,.08);
+    }
+    .msg.error { 
+      border-color: rgba(255,71,87,.45);
+      background: rgba(255,71,87,.08);
+    }
+    .msg.info {
+      border-color: rgba(66,165,245,.5);
+      background: rgba(66,165,245,.08);
+    }
+    .msg strong { color: #fff; }
+    .msg code {
+      background: rgba(0,0,0,.3);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+
+    .status-pill {
+      display: inline-flex; 
+      align-items: center; 
+      gap: 6px; 
+      padding: 5px 10px;
+      border-radius: 999px; 
+      font-weight: 600; 
+      font-size: 13px;
+      border: 1px solid var(--border);
+    }
+    .status-ok { 
+      color: #b8e6be; 
+      border-color: rgba(76,175,80,.5);
+      background: rgba(76,175,80,.1);
+    }
+    .status-fail { 
+      color: #ffb4ba; 
+      border-color: rgba(255,71,87,.45);
+      background: rgba(255,71,87,.1);
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+      padding: 16px;
+      background: rgba(0,0,0,.2);
+      border-radius: 8px;
+    }
+    .detail-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .detail-label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    .detail-value {
+      font-size: 14px;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📄 Invoice Uploader</h1>
+      <p>Upload PDF invoice → Extract data → Save to Excel → Send to SAP</p>
+    </div>
+
+    <div id="dropZone" class="drop-zone">
+      <div class="dz-icon">📄</div>
+      <div class="dz-copy">
+        <div class="dz-title" id="fileName">Click or drag a PDF invoice...</div>
+        <div class="dz-sub" id="fileInfo"></div>
+      </div>
+      <input type="file" id="fileInput" accept=".pdf" hidden />
+    </div>
+
+    <div class="buttons">
+      <button class="btn" id="processBtn" disabled>Process Invoice (Excel + SAP)</button>
+      <button class="btn btn-secondary" id="resetBtn">Reset</button>
+    </div>
+
+    <div id="resultSection" class="section hidden">
+      <div id="processingMsg" class="msg info hidden">
+        <strong>⏳ Processing...</strong><br/>
+        Extracting invoice data, converting to Excel, and sending to SAP...
+      </div>
+      
+      <div id="successMsg" class="msg success hidden"></div>
+      <div id="errorMsg" class="msg error hidden"></div>
+    </div>
+  </div>
+
+  <script>
+    const el = id => document.getElementById(id);
+    const toKB = n => (n/1024).toFixed(1) + " KB";
+
+    const dropZone = el("dropZone");
+    const fileInput = el("fileInput");
+    const fileName = el("fileName");
+    const fileInfo = el("fileInfo");
+    const processBtn = el("processBtn");
+    const resetBtn = el("resetBtn");
+    const resultSection = el("resultSection");
+    const processingMsg = el("processingMsg");
+    const successMsg = el("successMsg");
+    const errorMsg = el("errorMsg");
+
+    let selectedFile = null;
+
+    // Click to upload
+    dropZone.addEventListener("click", () => fileInput.click());
+
+    // Drag and drop handlers
+    dropZone.addEventListener("dragover", e => {
+      e.preventDefault();
+      dropZone.classList.add("dragging");
+    });
+
+    dropZone.addEventListener("dragleave", () => {
+      dropZone.classList.remove("dragging");
+    });
+
+    dropZone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropZone.classList.remove("dragging");
+      const file = e.dataTransfer.files?.[0];
+      if (file) handleFileSelect(file);
+    });
+
+    fileInput.addEventListener("change", e => {
+      const file = e.target.files?.[0];
+      if (file) handleFileSelect(file);
+    });
+
+    function handleFileSelect(file) {
+      if (file.type !== "application/pdf") {
+        alert("⚠️ Only PDF files are allowed");
+        return;
+      }
+      
+      selectedFile = file;
+      fileName.textContent = file.name;
+      fileInfo.textContent = toKB(file.size);
+      processBtn.disabled = false;
+      hideResults();
+    }
+
+    function hideResults() {
+      resultSection.classList.add("hidden");
+      processingMsg.classList.add("hidden");
+      successMsg.classList.add("hidden");
+      errorMsg.classList.add("hidden");
+    }
+
+    resetBtn.addEventListener("click", () => {
+      selectedFile = null;
+      fileInput.value = "";
+      fileName.textContent = "Click or drag a PDF invoice...";
+      fileInfo.textContent = "";
+      processBtn.disabled = true;
+      hideResults();
+    });
+
+    processBtn.addEventListener("click", async () => {
+      if (!selectedFile) return;
+
+      // Show processing state
+      processBtn.disabled = true;
+      processBtn.classList.add("loading");
+      processBtn.textContent = "Processing...";
+      
+      resultSection.classList.remove("hidden");
+      processingMsg.classList.remove("hidden");
+      successMsg.classList.add("hidden");
+      errorMsg.classList.add("hidden");
+
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+
+      try {
+        const response = await fetch("/upload", {
+          method: "POST",
+          body: formData
+        });
+
+        const data = await response.json();
+
+        processingMsg.classList.add("hidden");
+
+        if (response.ok && data.success) {
+          // Show success message
+          const sapStatusClass = data.sap_status === 'success' ? 'status-ok' : 'status-fail';
+          const sapIcon = data.sap_status === 'success' ? '✅' : '⚠️';
+          
+          successMsg.innerHTML = `
+            <strong>✅ Invoice Processed Successfully!</strong><br/>
+            <div style="margin-top: 12px;">
+              📁 Excel File: <code>${data.excel_file || 'N/A'}</code><br/>
+              ${sapIcon} SAP Status: <span class="status-pill ${sapStatusClass}">${data.sap_status}</span>
+            </div>
+          `;
+
+          // Show extracted data if available
+          if (data.invoice_data && Object.keys(data.invoice_data).length > 0) {
+            const detailsHtml = `
+              <div class="detail-grid">
+                ${Object.entries(data.invoice_data).map(([key, value]) => `
+                  <div class="detail-item">
+                    <div class="detail-label">${key}</div>
+                    <div class="detail-value">${value || 'N/A'}</div>
+                  </div>
+                `).join('')}
+              </div>
+            `;
+            successMsg.innerHTML += detailsHtml;
+          }
+
+          successMsg.classList.remove("hidden");
+        } else {
+          // Show error message
+          errorMsg.innerHTML = `
+            <strong>❌ Processing Failed</strong><br/>
+            ${data.error || 'An unknown error occurred'}
+          `;
+          errorMsg.classList.remove("hidden");
+        }
+      } catch (error) {
+        processingMsg.classList.add("hidden");
+        errorMsg.innerHTML = `
+          <strong>❌ Network Error</strong><br/>
+          ${error.message || 'Could not connect to server'}
+        `;
+        errorMsg.classList.remove("hidden");
+      } finally {
+        processBtn.disabled = false;
+        processBtn.classList.remove("loading");
+        processBtn.textContent = "Process Invoice (Excel + SAP)";
+      }
+    });
+  </script>
+</body>
+</html>
